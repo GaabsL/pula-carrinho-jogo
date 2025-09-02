@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pula Carrinho</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Luckiest+Guy&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            background-color: #003B6F; /* Azul Assaí */
+            margin: 0;
+            overflow: hidden; /* Evita barras de rolagem indesejadas */
+        }
+        .game-wrapper {
+            position: relative; /* Container para o canvas e as camadas de UI */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden; /* Garante que o fundo da home não vaze */
+            border-radius: 8px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+        }
+        canvas {
+            border: 2px solid #333;
+            border-radius: 8px;
+            background-color: transparent; /* Fundo transparente para a home */
+            display: block; /* Remove espaço extra abaixo do canvas */
+            max-width: 100%;
+            max-height: 80vh; /* Limita a altura do canvas em telas menores */
+            aspect-ratio: 9 / 16; /* Proporção comum para jogos mobile portrait */
+        }
+        .game-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1rem;
+            padding: 1rem;
+            background-color: rgba(255, 255, 255, 0.8);
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        .info-bar {
+            display: flex;
+            justify-content: space-around;
+            width: 100%;
+            max-width: 400px; /* Largura máxima da barra de informações */
+            font-size: 1.25rem; /* Equivalente a text-xl do Tailwind */
+            font-weight: 600; /* Equivalente a font-semibold do Tailwind */
+            color: #333;
+        }
+        .ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1rem;
+            z-index: 10;
+        }
+        #homeScreen {
+            background-image: url('Gemini_Generated_Image_9uk23j9uk23j9uk2.jpg');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+        }
+        #gameTitle {
+            font-family: 'Luckiest Guy', cursive;
+            color: #f08c00; /* Laranja Assaí */
+            text-align: center;
+            line-height: 1.1;
+            text-shadow: 
+                4px 4px 0 #FFFFFF, /* Contorno branco */
+                -4px -4px 0 #FFFFFF, 
+                4px -4px 0 #FFFFFF, 
+                -4px 4px 0 #FFFFFF,
+                6px 6px 0px #003B6F; /* Sombra azul */
+        }
+        .game-button {
+            padding: 0.75rem 1.5rem; /* Equivalente a py-3 px-6 do Tailwind */
+            background-color: #4CAF50; /* Verde */
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.125rem; /* Equivalente a text-lg do Tailwind */
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            transition: background-color 0.3s ease;
+            display: inline-block; /* Para o <a> funcionar como botão */
+            text-decoration: none; /* Remover sublinhado do link */
+        }
+        .game-button:hover {
+            background-color: #45a049;
+        }
+        .visit-site-button {
+            background-color: #f08c00; /* Laranja do Assaí */
+        }
+        .visit-site-button:hover {
+            background-color: #d97d00; /* Laranja mais escuro */
+        }
+        .message-box {
+            background-color: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            font-size: 1.5rem;
+            width: 90%;
+            max-width: 300px;
+        }
+    </style>
+</head>
+<body class="bg-sky-300">
+    <div class="game-container my-4">
+        <div id="infoBar" class="info-bar mb-2 hidden">
+            <div>Pontuação: <span id="currentScore">0</span></div>
+            <div>Recorde: <span id="highScore">0</span></div>
+        </div>
+        <div class="game-wrapper">
+            <canvas id="gameCanvas"></canvas>
+            
+            <!-- Tela de Início (Home) -->
+            <div id="homeScreen" class="ui-layer">
+                 <h1 id="gameTitle" class="text-5xl">Pula Carrinho!</h1>
+                 <button id="startButton" class="game-button">Iniciar Jogo</button>
+            </div>
+
+            <!-- Tela de Fim de Jogo -->
+            <div id="gameOverScreen" class="ui-layer hidden">
+                <div class="message-box">
+                    <p>Fim de Jogo!</p>
+                    <p>Sua pontuação: <span id="finalScore">0</span></p>
+                    <p class="text-base font-normal mt-2">Mas sabe onde você ganha mais? Acesse o site do Assaí e descubra!</p>
+                    <div class="mt-4 flex flex-col items-center space-y-2">
+                        <button id="restartButton" class="game-button">Reiniciar</button>
+                        <a href="https://www.assai.com.br" target="_blank" rel="noopener noreferrer" class="game-button visit-site-button">Visitar Assaí</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Elementos do DOM
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const infoBarEl = document.getElementById('infoBar');
+        const currentScoreEl = document.getElementById('currentScore');
+        const highScoreEl = document.getElementById('highScore');
+        
+        const homeScreenEl = document.getElementById('homeScreen');
+        const startButton = document.getElementById('startButton');
+        
+        const gameOverScreenEl = document.getElementById('gameOverScreen');
+        const restartButton = document.getElementById('restartButton');
+        const finalScoreEl = document.getElementById('finalScore');
+
+        // Configurações do Jogo
+        let canvasWidth = 360;
+        let canvasHeight = 640;
+        let cartWidth = 50;
+        let cartHeight = 35;
+        let cartX = canvasWidth / 4;
+        let cartY = canvasHeight / 2;
+        let cartVelocityY = 0;
+        const gravity = 0.3; 
+        const lift = -6; // AJUSTADO de -7 para -6 para um pulo mais baixo
+
+        // Configuração dos Obstáculos
+        let billboardWidth = 80;
+        let billboardGap = 160; 
+        let obstacleSpeed = 2.5; 
+        let billboards = [];
+        let obstacleSpawnInterval = 120;
+        
+        let score = 0;
+        let highScore = localStorage.getItem('pulaCarrinhoHighScore') || 0;
+        let gameStarted = false;
+        let gameOver = false;
+        let frames = 0;
+        let animationFrameId;
+
+        // Imagem
+        const billboardPanelColor = '#FFFFFF';
+        const billboardBorderColor = '#333333';
+        const assaiLogo = new Image();
+        assaiLogo.crossOrigin = "anonymous";
+        assaiLogo.src = 'https://logo.clearbit.com/assai.com.br';
+        let logoLoaded = false;
+        assaiLogo.onload = () => { logoLoaded = true; };
+        assaiLogo.onerror = () => { console.error("Falha ao carregar a imagem do logo."); logoLoaded = false; };
+
+        // Nuvens
+        let clouds = [];
+
+        function initClouds() {
+            clouds = [];
+            for (let i = 0; i < 5; i++) {
+                clouds.push({
+                    x: Math.random() * canvasWidth,
+                    y: Math.random() * canvasHeight * 0.7,
+                    radius: Math.random() * 20 + 20,
+                    speed: Math.random() * 0.2 + 0.1
+                });
+            }
+        }
+
+        function drawClouds() {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.15)';
+            clouds.forEach(cloud => {
+                ctx.beginPath();
+                ctx.arc(cloud.x, cloud.y, cloud.radius, 0, Math.PI * 2);
+                ctx.arc(cloud.x + cloud.radius * 0.8, cloud.y, cloud.radius * 0.8, 0, Math.PI * 2);
+                ctx.arc(cloud.x - cloud.radius * 0.8, cloud.y, cloud.radius * 0.6, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+
+        function updateClouds() {
+            clouds.forEach(cloud => {
+                cloud.x -= cloud.speed;
+                if (cloud.x + cloud.radius * 2 < 0) {
+                    cloud.x = canvasWidth + cloud.radius;
+                }
+            });
+        }
+
+        function resizeCanvas() {
+            const aspectRatio = 9 / 16;
+            const maxHeight = window.innerHeight * 0.75;
+            const maxWidth = window.innerWidth * 0.9; 
+
+            let newHeight = maxHeight;
+            let newWidth = newHeight * aspectRatio;
+
+            if (newWidth > maxWidth) {
+                newWidth = maxWidth;
+                newHeight = newWidth / aspectRatio;
+            }
+            
+            canvas.width = newWidth;
+            canvas.height = newHeight;
+            canvasWidth = canvas.width;
+            canvasHeight = canvas.height;
+
+            if (!gameStarted) {
+                cartX = canvasWidth / 4;
+                cartY = canvasHeight / 2;
+                cartWidth = canvasWidth / 7.2; 
+                cartHeight = canvasHeight / 18.2; 
+                billboardWidth = canvasWidth / 4.5;
+                billboardGap = canvasHeight / 4.0;
+                drawHomeScreenContent();
+            }
+        }
+        window.addEventListener('resize', resizeCanvas);
+        
+        function drawCart() {
+            ctx.save();
+            ctx.translate(cartX, cartY);
+
+            const baseBackX = -cartWidth / 2;
+            const baseFrontX = cartWidth / 2;
+            const baseDepth = 10;
+            ctx.fillStyle = '#999';
+            ctx.beginPath();
+            ctx.moveTo(baseBackX, cartHeight / 2 + 15);
+            ctx.lineTo(baseBackX + baseDepth, cartHeight / 2 + 15 + baseDepth);
+            ctx.lineTo(baseFrontX + baseDepth, cartHeight / 2 + 15 + baseDepth);
+            ctx.lineTo(baseFrontX, cartHeight / 2 + 15);
+            ctx.closePath();
+            ctx.fill();
+
+            function drawWheel(x, y) {
+                const wheelRadius = cartHeight / 3.0;
+                ctx.fillStyle = '#222';
+                ctx.beginPath();
+                ctx.arc(x, y, wheelRadius, 0, Math.PI * 2);
+                ctx.fill();
+                const hubcapGradient = ctx.createRadialGradient(x, y, 1, x, y, wheelRadius * 0.8);
+                hubcapGradient.addColorStop(0, '#fff');
+                hubcapGradient.addColorStop(0.5, '#ddd');
+                hubcapGradient.addColorStop(1, '#aaa');
+                ctx.fillStyle = hubcapGradient;
+                ctx.beginPath();
+                ctx.arc(x, y, wheelRadius * 0.8, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#444';
+                ctx.beginPath();
+                ctx.arc(x, y, wheelRadius * 0.2, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            drawWheel(baseBackX + 5, cartHeight / 2 + 15 + baseDepth);
+            drawWheel(baseFrontX, cartHeight / 2 + 15 + baseDepth);
+
+            const basketBottomY = cartHeight / 2;
+            const basketTopY = -cartHeight / 2;
+            const basketTopSkew = 5;
+            
+            const sideGradient = ctx.createLinearGradient(0, basketTopY, 0, basketBottomY);
+            sideGradient.addColorStop(0, '#e0e0e0');
+            sideGradient.addColorStop(1, '#b0b0b0');
+            ctx.fillStyle = sideGradient;
+            ctx.beginPath();
+            ctx.moveTo(-cartWidth / 2, basketBottomY);
+            ctx.lineTo(cartWidth / 2, basketBottomY);
+            ctx.lineTo(cartWidth / 2 - basketTopSkew, basketTopY);
+            ctx.lineTo(-cartWidth / 2 - basketTopSkew, basketTopY);
+            ctx.closePath();
+            ctx.fill();
+
+            const frontGradient = ctx.createLinearGradient(cartWidth / 2, 0, cartWidth / 2 + baseDepth, 0);
+            frontGradient.addColorStop(0, '#b0b0b0');
+            frontGradient.addColorStop(1, '#999');
+            ctx.fillStyle = frontGradient;
+            ctx.beginPath();
+            ctx.moveTo(cartWidth / 2, basketBottomY);
+            ctx.lineTo(cartWidth/2 + baseDepth, basketBottomY + baseDepth/2);
+            ctx.lineTo(cartWidth/2 - basketTopSkew + baseDepth, basketTopY + baseDepth/2);
+            ctx.lineTo(cartWidth / 2 - basketTopSkew, basketTopY);
+            ctx.closePath();
+            ctx.fill();
+            
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.2)';
+            ctx.lineWidth = 1.5;
+            for (let i = 1; i < 6; i++) {
+                const y = basketTopY + i * (cartHeight / 6);
+                ctx.beginPath();
+                ctx.moveTo(-cartWidth / 2 - basketTopSkew, y);
+                ctx.lineTo(cartWidth / 2 - basketTopSkew, y);
+                ctx.stroke();
+            }
+
+            ctx.save();
+            ctx.globalAlpha = 0.8;
+            ctx.fillStyle = '#228B22';
+            ctx.beginPath();
+            ctx.arc(-cartWidth * 0.2, -cartHeight * 0.3, cartHeight * 0.3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#DC143C';
+            ctx.beginPath();
+            ctx.arc(cartWidth * 0.1, -cartHeight * 0.2, cartHeight * 0.25, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#FFD700';
+            ctx.fillRect(-cartWidth * 0.3, -cartHeight * 0.1, cartWidth * 0.4, cartHeight * 0.3);
+            ctx.restore();
+
+            ctx.fillStyle = '#f08c00';
+            ctx.beginPath();
+            ctx.moveTo(cartWidth / 2 - basketTopSkew, basketTopY);
+            ctx.lineTo(cartWidth / 2 - basketTopSkew + baseDepth, basketTopY + baseDepth/2);
+            ctx.lineTo(-cartWidth / 2 - basketTopSkew + baseDepth, basketTopY + baseDepth/2);
+            ctx.lineTo(-cartWidth / 2 - basketTopSkew, basketTopY);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.strokeStyle = '#555';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(-cartWidth/2, -cartHeight/2 + 5);
+            ctx.lineTo(-cartWidth/2 - 10, -cartHeight/2 - 10);
+            ctx.lineTo(-cartWidth/2 + 10, -cartHeight/2 - 15);
+            ctx.stroke();
+
+            ctx.fillStyle = '#D32F2F';
+            ctx.beginPath();
+            ctx.rect(-cartWidth/2 - 15, -cartHeight/2 - 12, 30, 8);
+            ctx.fill();
+            
+            ctx.restore();
+        }
+
+        function updateCart() {
+            cartVelocityY += gravity;
+            cartY += cartVelocityY;
+            if (cartY + cartHeight / 2 > canvasHeight || cartY - cartHeight / 2 < 0) {
+                endGame();
+            }
+        }
+
+        function flap() {
+            if (!gameOver) {
+                cartVelocityY = lift;
+            }
+        }
+
+        function drawBillboards() {
+            billboards.forEach(b => {
+                const poleWidth = billboardWidth / 5;
+                const poleX = b.x + (billboardWidth - poleWidth) / 2;
+                const panelHeight = 60;
+                const perspectiveSkew = 10;
+                
+                const poleGradient = ctx.createLinearGradient(poleX, 0, poleX + poleWidth, 0);
+                poleGradient.addColorStop(0, '#999');
+                poleGradient.addColorStop(0.5, '#eee');
+                poleGradient.addColorStop(1, '#888');
+                ctx.fillStyle = poleGradient;
+
+                ctx.beginPath();
+                ctx.rect(poleX, 0, poleWidth, b.gapY - panelHeight);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.rect(poleX, b.gapY + b.gapHeight + panelHeight, poleWidth, canvasHeight - (b.gapY + b.gapHeight + panelHeight));
+                ctx.fill();
+
+                function drawPanel(y) {
+                    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+                    ctx.beginPath();
+                    ctx.moveTo(b.x + perspectiveSkew, y + panelHeight + perspectiveSkew);
+                    ctx.lineTo(b.x + billboardWidth + perspectiveSkew, y + panelHeight + perspectiveSkew);
+                    ctx.lineTo(b.x + billboardWidth, y + panelHeight);
+                    ctx.lineTo(b.x, y + panelHeight);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    ctx.fillStyle = '#ccc';
+                    ctx.beginPath();
+                    ctx.moveTo(b.x + billboardWidth, y);
+                    ctx.lineTo(b.x + billboardWidth + perspectiveSkew, y + perspectiveSkew);
+                    ctx.lineTo(b.x + billboardWidth + perspectiveSkew, y + panelHeight + perspectiveSkew);
+                    ctx.lineTo(b.x + billboardWidth, y + panelHeight);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    ctx.fillStyle = billboardPanelColor;
+                    ctx.strokeStyle = billboardBorderColor;
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.rect(b.x, y, billboardWidth, panelHeight);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    if (logoLoaded) {
+                        ctx.drawImage(assaiLogo, b.x + 5, y + 5, billboardWidth - 10, panelHeight - 10);
+                    } else {
+                        ctx.fillStyle = 'red';
+                        ctx.textAlign = 'center';
+                        ctx.font = `${billboardWidth/5}px Arial`;
+                        ctx.fillText('Assaí', b.x + billboardWidth / 2, y + panelHeight / 2 + 5);
+                    }
+                }
+
+                drawPanel(b.gapY - panelHeight);
+                drawPanel(b.gapY + b.gapHeight);
+            });
+        }
+
+        function updateBillboards() {
+            if (frames % obstacleSpawnInterval === 0) {
+                let gapY = Math.random() * (canvasHeight - billboardGap - 160) + 80;
+                billboards.push({ x: canvasWidth, gapY: gapY, gapHeight: billboardGap, scored: false });
+            }
+            billboards.forEach(b => {
+                b.x -= obstacleSpeed;
+                const collisionPadding = 5;
+                const topPanelCollision = cartX + (cartWidth / 2) - collisionPadding > b.x && 
+                                          cartX - (cartWidth / 2) + collisionPadding < b.x + billboardWidth &&
+                                          cartY - (cartHeight / 2) + collisionPadding < b.gapY;
+                const bottomPanelCollision = cartX + (cartWidth / 2) - collisionPadding > b.x && 
+                                             cartX - (cartWidth / 2) + collisionPadding < b.x + billboardWidth &&
+                                             cartY + (cartHeight / 2) - collisionPadding > b.gapY + b.gapHeight;
+                if (topPanelCollision || bottomPanelCollision) {
+                    endGame();
+                }
+                if (b.x + billboardWidth < cartX && !b.scored) {
+                    score++;
+                    b.scored = true;
+                    updateScoreDisplay();
+                    if (score > 0 && score % 5 === 0) {
+                        obstacleSpeed += 0.2;
+                        if (obstacleSpawnInterval > 80) {
+                           obstacleSpawnInterval -= 5;
+                        }
+                    }
+                }
+            });
+            billboards = billboards.filter(b => b.x + billboardWidth > 0);
+        }
+
+        function gameLoop() {
+            if (gameOver) return;
+            ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+
+            let gradient = ctx.createLinearGradient(0, 0, 0, canvasHeight);
+            gradient.addColorStop(0, "#003B6F");
+            gradient.addColorStop(1, "#005499");
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+            
+            drawClouds();
+            updateClouds();
+            
+            drawCart();
+            updateCart();
+            drawBillboards();
+            updateBillboards();
+
+            frames++;
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        function updateScoreDisplay() {
+            currentScoreEl.textContent = score;
+            if (score > highScore) {
+                highScore = score;
+                highScoreEl.textContent = highScore;
+                localStorage.setItem('pulaCarrinhoHighScore', highScore);
+            }
+        }
+        
+        function drawHomeScreenContent() {
+            ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+            drawCart();
+        }
+        
+        function init() {
+            resizeCanvas();
+            highScoreEl.textContent = highScore;
+            homeScreenEl.classList.remove('hidden');
+            gameOverScreenEl.classList.add('hidden');
+            infoBarEl.classList.add('hidden');
+            initClouds();
+            drawHomeScreenContent();
+        }
+
+        function startGame() {
+            if (gameStarted) return;
+            
+            cartY = canvasHeight / 2;
+            cartVelocityY = 0;
+            billboards = [];
+            score = 0;
+            frames = 0;
+            obstacleSpeed = 2.5;
+            obstacleSpawnInterval = 120;
+            gameStarted = true;
+            gameOver = false;
+
+            updateScoreDisplay();
+            initClouds();
+            
+            homeScreenEl.classList.add('hidden');
+            gameOverScreenEl.classList.add('hidden');
+            infoBarEl.classList.remove('hidden');
+
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+            }
+            gameLoop();
+        }
+
+        function endGame() {
+            if (gameOver) return;
+            gameOver = true;
+            gameStarted = false;
+            cancelAnimationFrame(animationFrameId);
+            
+            finalScoreEl.textContent = score;
+            updateScoreDisplay();
+
+            gameOverScreenEl.classList.remove('hidden');
+            infoBarEl.classList.add('hidden');
+        }
+
+        function handleUserAction(e) {
+            e.preventDefault();
+            if (!gameStarted) {
+                startGame();
+            }
+            flap();
+        }
+
+        document.addEventListener('keydown', (e) => { if (e.code === 'Space') handleUserAction(e); });
+        canvas.addEventListener('touchstart', handleUserAction);
+        canvas.addEventListener('mousedown', handleUserAction);
+
+        startButton.addEventListener('click', startGame);
+        restartButton.addEventListener('click', init);
+        
+        init();
+
+    </script>
+</body>
+</html>
+
